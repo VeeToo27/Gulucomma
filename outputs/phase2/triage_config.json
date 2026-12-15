@@ -1,7 +1,0 @@
-{
-  "temperature": 0.8028521537780762,
-  "thr_low": 0.4108911295220833,
-  "thr_high": 0.8080738975712094,
-  "model": "EfficientNet-B0, deduplicated data, seed 42",
-  "rule": "Low/Medium = highest threshold with >=95% validation sensitivity; Medium/High = lowest threshold with >=95% validation specificity"
-}
