@@ -20,7 +20,7 @@ from retinatriage_core import InputError, Triage
 
 st.set_page_config(page_title="RetinaTriage-AI", layout="wide")
 
-P2 = os.environ.get("RT_P2", "outputs/phase2")
+P2 = os.environ.get("RT_P2")
 COLOUR = {"Low": "#1F8A84", "Medium": "#E07B39", "High": "#C2453D"}
 
 
