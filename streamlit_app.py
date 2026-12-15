@@ -4,11 +4,11 @@ Run locally:
     pip install -r requirements.txt
     streamlit run streamlit_app.py
 
-Deploy: push this repo to GitHub, then create the app on https://share.streamlit.io
-and set the main file to streamlit_app.py.
-
-Note: when deployed online, the uploaded photograph is processed on the
-Streamlit server. It is not stored by the app code.
+Expected files next to this script (repo root):
+    retinatriage_core.py
+    retinatriage_b0_cam.onnx
+    triage_config.json
+    requirements.txt
 """
 import os
 
@@ -20,16 +20,24 @@ from retinatriage_core import InputError, Triage
 
 st.set_page_config(page_title="RetinaTriage-AI", layout="wide")
 
-P2 = os.environ.get("RT_P2", "outputs/phase2")
+HERE = os.path.dirname(os.path.abspath(__file__))
+MODEL_NAME = "retinatriage_b0_cam.onnx"
+CONFIG_NAME = "triage_config.json"
 COLOUR = {"Low": "#1F8A84", "Medium": "#E07B39", "High": "#C2453D"}
+
+
+def find_dir():
+    """Use the repo root if the model is there, else outputs/phase2."""
+    for d in (HERE, os.path.join(HERE, "outputs", "phase2")):
+        if os.path.isfile(os.path.join(d, MODEL_NAME)):
+            return d
+    return HERE
 
 
 @st.cache_resource(show_spinner="Loading model...")
 def load_engine():
-    return Triage(
-        os.path.join(P2, "retinatriage_b0_cam.onnx"),
-        os.path.join(P2, "triage_config.json"),
-    )
+    d = find_dir()
+    return Triage(os.path.join(d, MODEL_NAME), os.path.join(d, CONFIG_NAME))
 
 
 def card(colour, title, lines):
@@ -45,8 +53,7 @@ def card(colour, title, lines):
 def analyse(image):
     """Returns (card_html, boxed, crop, overlay)."""
     try:
-        engine = load_engine()
-        r = engine(image)
+        r = load_engine()(image)
     except InputError as exc:
         return card("#5E6C7B", "Cannot analyse this image", [str(exc)]), None, None, None
 
@@ -70,6 +77,7 @@ st.markdown(
 
 left, right = st.columns(2)
 
+pil = None
 with left:
     uploaded = st.file_uploader(
         "Fundus photograph", type=["png", "jpg", "jpeg", "bmp", "tif", "tiff"]
@@ -79,22 +87,20 @@ with left:
         st.image(pil, caption="Uploaded photograph", use_container_width=True)
     button = st.button("Analyse", type="primary")
 
+if button:
+    if pil is None:
+        st.session_state["result"] = (
+            card("#5E6C7B", "No photograph", ["Upload a colour fundus photograph first."]),
+            None, None, None,
+        )
+    else:
+        with st.spinner("Analysing..."):
+            st.session_state["result"] = analyse(np.array(pil))
+
 with right:
-    if button:
-        if uploaded is None:
-            st.markdown(
-                card("#5E6C7B", "No photograph", ["Upload a colour fundus photograph first."]),
-                unsafe_allow_html=True,
-            )
-        else:
-            with st.spinner("Analysing..."):
-                html, boxed, crop, overlay = analyse(np.array(pil))
-            st.session_state["result"] = (html, boxed, crop, overlay)
-    # keep showing the last result after reruns
-    if "result" in st.session_state and (button and uploaded is not None or not button):
-        html = st.session_state["result"][0]
-        st.markdown(html, unsafe_allow_html=True)
-    elif not button:
+    if "result" in st.session_state:
+        st.markdown(st.session_state["result"][0], unsafe_allow_html=True)
+    else:
         st.markdown(
             card("#5E6C7B", "Waiting for a photograph", ["The result appears here."]),
             unsafe_allow_html=True,
